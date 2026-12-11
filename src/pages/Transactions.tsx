@@ -260,7 +260,7 @@ export default function Transactions() {
 
   return (
     <div className="flex flex-col min-h-full bg-[var(--background)] transition-colors">
-      <div className="bg-white dark:bg-gray-900 px-6 py-4 border-b border-gray-100 dark:border-gray-800 sticky top-0 z-10 transition-colors">
+      <div className="bg-white dark:bg-gray-900 px-6 py-4 border-b border-gray-100 dark:border-gray-800 [@media(min-height:580px)]:sticky top-0 z-10 transition-colors">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-xl font-semibold text-gray-800 dark:text-white">{t('history.title')}</h1>
           <button 
@@ -409,7 +409,7 @@ export default function Transactions() {
         </div>
       </div>
 
-      <div className="p-4 flex-1">
+      <div className="p-4 pb-6 flex-1">
         {Object.keys(groupedTransactions).length === 0 ? (
           <div className="text-center py-12 text-gray-500 dark:text-gray-400">
             {t('reports.no_transactions', 'No transactions found.')}

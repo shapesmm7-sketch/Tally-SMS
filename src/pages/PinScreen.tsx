@@ -68,7 +68,7 @@ export default function PinScreen({ onUnlock }: PinScreenProps) {
 
   if (mode === 'setup_secret' || mode === 'recovery') {
     return (
-      <div className="flex flex-col items-center justify-center h-screen max-w-md mx-auto bg-blue-600 dark:bg-blue-900 text-white px-8 transition-colors">
+      <div className="flex flex-col items-center justify-center min-h-full w-full max-w-md mx-auto bg-blue-600 dark:bg-blue-900 text-white px-8 py-8 overflow-y-auto transition-colors">
         <div className="mb-8 flex flex-col items-center w-full">
           <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mb-4">
             {mode === 'setup_secret' ? <Lock className="w-8 h-8 text-white" /> : <ShieldAlert className="w-8 h-8 text-white" />}
@@ -146,7 +146,7 @@ export default function PinScreen({ onUnlock }: PinScreenProps) {
 
   if (mode === 'setup_country') {
     return (
-      <div className="flex flex-col items-center justify-center h-screen max-w-md mx-auto bg-blue-600 dark:bg-blue-900 text-white px-8 transition-colors">
+      <div className="flex flex-col items-center justify-center min-h-full w-full max-w-md mx-auto bg-blue-600 dark:bg-blue-900 text-white px-8 py-8 overflow-y-auto transition-colors">
         <div className="mb-8 flex flex-col items-center w-full">
           <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mb-4">
             <Globe className="w-8 h-8 text-white" />
@@ -189,7 +189,7 @@ export default function PinScreen({ onUnlock }: PinScreenProps) {
   }
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen max-w-md mx-auto bg-blue-600 dark:bg-blue-900 text-white transition-colors">
+    <div className="flex flex-col items-center justify-center min-h-full w-full max-w-md mx-auto bg-blue-600 dark:bg-blue-900 text-white py-8 overflow-y-auto transition-colors">
       <div className="mb-8 flex flex-col items-center">
         <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mb-4">
           <Lock className="w-8 h-8 text-white" />

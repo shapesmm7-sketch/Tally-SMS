@@ -3,7 +3,16 @@ package com.momotracker.myapp;
 import android.os.Bundle;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.app.AlertDialog;
+import android.graphics.Color;
+import android.view.View;
+import android.view.ViewGroup;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.google.android.play.core.appupdate.AppUpdateInfo;
 import com.google.android.play.core.appupdate.AppUpdateManager;
@@ -21,10 +30,56 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SMSDetectionPlugin.class);
         registerPlugin(MediaStorePlugin.class);
         registerPlugin(BluetoothSyncPlugin.class);
+        registerPlugin(SafeBannerPlugin.class);
         super.onCreate(savedInstanceState);
+
+        setupSafeSystemBars();
 
         appUpdateManager = AppUpdateManagerFactory.create(this);
         checkForUpdates();
+    }
+
+    private void setupSafeSystemBars() {
+        try {
+            View contentRoot = findViewById(android.R.id.content);
+            View rootContainer = (contentRoot instanceof ViewGroup && ((ViewGroup) contentRoot).getChildCount() > 0)
+                ? ((ViewGroup) contentRoot).getChildAt(0)
+                : null;
+
+            boolean isNightMode = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
+                getWindow(),
+                getWindow().getDecorView()
+            );
+            if (controller != null) {
+                controller.setAppearanceLightStatusBars(!isNightMode);
+                controller.setAppearanceLightNavigationBars(!isNightMode);
+            }
+
+            if (rootContainer != null) {
+                rootContainer.setBackgroundColor(
+                    isNightMode ? Color.parseColor("#030712") : Color.parseColor("#FFFFFF")
+                );
+                ViewCompat.setOnApplyWindowInsetsListener(rootContainer, (view, windowInsets) -> {
+                    Insets systemBars = windowInsets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                    );
+                    Insets imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+                    boolean imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime());
+
+                    int bottomPadding = Math.max(systemBars.bottom, imeInsets.bottom);
+                    view.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomPadding);
+                    SafeBannerPlugin.setImeVisible(imeVisible);
+
+                    return WindowInsetsCompat.CONSUMED;
+                });
+                ViewCompat.requestApplyInsets(rootContainer);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private void checkForUpdates() {

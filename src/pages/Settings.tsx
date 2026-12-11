@@ -114,7 +114,9 @@ export default function Settings() {
       (error) => {
         setIsScanning(false);
         setScanResult({ count: 0, error });
-        if (error.toLowerCase().includes('permission denied')) {
+        if (error.toLowerCase().includes('limit reached')) {
+          setShowLimitModal(true);
+        } else if (error.toLowerCase().includes('permission denied')) {
           setShowSmsModal(true);
           setSmsError('SMS permission is required to scan your inbox. Please allow the permission in the next screen.');
         } else {
@@ -279,7 +281,7 @@ export default function Settings() {
 
   return (
     <div className="flex flex-col min-h-full bg-[var(--background)] pb-8 transition-colors">
-      <div className="bg-white dark:bg-gray-900 px-6 py-4 border-b border-gray-100 dark:border-gray-800 sticky top-0 z-10 transition-colors">
+      <div className="bg-white dark:bg-gray-900 px-6 py-4 border-b border-gray-100 dark:border-gray-800 [@media(min-height:480px)]:sticky top-0 z-10 transition-colors">
         <h1 className="text-xl font-semibold text-gray-800 dark:text-white">{t('settings.title')}</h1>
       </div>
 

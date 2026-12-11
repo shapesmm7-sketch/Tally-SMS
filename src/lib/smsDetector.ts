@@ -149,7 +149,7 @@ export async function syncPendingSMS(limit: number = Infinity): Promise<{ count:
       let allProcessed = false;
 
       const processBatch = async () => {
-        if (count >= limit || allProcessed) {
+        if (hasMoreUnprocessed || allProcessed) {
           resolve({ count, limitReached: hasMoreUnprocessed });
           return;
         }
@@ -195,13 +195,9 @@ export async function syncPendingSMS(limit: number = Infinity): Promise<{ count:
               let foundAnyNewInBatch = false;
 
               for (const msg of messages) {
-                if (count >= limit) {
-                  hasMoreUnprocessed = true;
-                  break;
-                }
-
                 // Skip if msg was received before the cutoff time (app install or last clear)
-                if (msg.date && cutoffTime > 0 && typeof msg.date === 'number' && msg.date < cutoffTime) {
+                const msgDateMs = typeof msg.date === 'number' ? msg.date : Number(msg.date);
+                if (!Number.isNaN(msgDateMs) && cutoffTime > 0 && msgDateMs < cutoffTime) {
                   continue;
                 }
                 
@@ -239,9 +235,9 @@ export async function syncPendingSMS(limit: number = Infinity): Promise<{ count:
                         for (const tx of matchingTxs) {
                            const existDate = new Date(tx.date).getTime();
                            if (Math.abs(newMsgDate - existDate) < 120000) {
-                               currentTxInDb = tx;
-                               isDuplicate = true;
-                               break;
+                              currentTxInDb = tx;
+                              isDuplicate = true;
+                              break;
                            }
                         }
                      }
@@ -253,6 +249,12 @@ export async function syncPendingSMS(limit: number = Infinity): Promise<{ count:
                   }
 
                   if (!isDuplicate) {
+                    // Only report daily limit reached if a genuinely NEW Mobile Money SMS cannot be imported
+                    if (count >= limit) {
+                      hasMoreUnprocessed = true;
+                      break;
+                    }
+
                     try {
                       const incomeTypes = ['received', 'deposit', 'airtime_sold', 'commission'];
                       const type = incomeTypes.includes(parsed.transaction_type) ? 'income' : 'expense';
@@ -347,11 +349,16 @@ export async function syncPendingSMS(limit: number = Infinity): Promise<{ count:
                 }
               }
 
-              // If we didn't find ANY new messages in this batch (all were before cutoff), 
-              // and the plugin returns in newest-first order, we can stop.
-              // If it's oldest first, we should continue.
-              // To be safe, we continue until we've checked a reasonable amount or hit the end.
-              if (messages.length < maxBatchCount) {
+              const firstMsgMs = messages.length > 0 ? Number(messages[0].date) : NaN;
+              const lastMsgMs = messages.length > 0 ? Number(messages[messages.length - 1].date) : NaN;
+              const isDescendingAndPastCutoff =
+                !Number.isNaN(firstMsgMs) &&
+                !Number.isNaN(lastMsgMs) &&
+                firstMsgMs >= lastMsgMs &&
+                cutoffTime > 0 &&
+                lastMsgMs < cutoffTime;
+
+              if (messages.length < maxBatchCount || isDescendingAndPastCutoff) {
                 allProcessed = true;
               } else {
                 indexFrom += maxBatchCount;

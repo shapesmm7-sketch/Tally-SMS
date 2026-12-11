@@ -28,9 +28,6 @@ import { AdManager } from './lib/ads/AdManager';
 
 import { useAppUpdate } from './hooks/useAppUpdate';
 
-// Preload ads on startup
-InterstitialAdController.preload();
-
 function NativeBackButtonHandler() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -66,8 +63,10 @@ function AppContent() {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [showGlobalLimitModal, setShowGlobalLimitModal] = useState(false);
   const { showInterstitialModal, handleAdClosed } = useInterstitialAd();
-  const { getAutoDetectAllowance, recordAutoDetectUsage } = useAccessControl();
-  
+  const { getAutoDetectAllowance, recordAutoDetectUsage, refresh } = useAccessControl();
+  const accessRef = React.useRef({ getAutoDetectAllowance, recordAutoDetectUsage, refresh });
+  accessRef.current = { getAutoDetectAllowance, recordAutoDetectUsage, refresh };
+
   useAppUpdate();
 
   useEffect(() => {
@@ -85,7 +84,8 @@ function AppContent() {
     setupPinBack();
 
     const runSync = async () => {
-      if (!active) return;
+      if (!active || !isUnlocked) return;
+      accessRef.current.refresh();
       try {
         await db.removeDuplicates();
       } catch (e) {
@@ -96,24 +96,26 @@ function AppContent() {
         AdManager.initialize();
 
         if (!active) return;
-        const allowance = getAutoDetectAllowance();
+        const allowance = accessRef.current.getAutoDetectAllowance();
         const { count, limitReached } = await syncPendingSMS(allowance);
-        if (active && count > 0) recordAutoDetectUsage(count);
+        if (active && count > 0) accessRef.current.recordAutoDetectUsage(count);
         if (active && limitReached) {
           setShowGlobalLimitModal(true);
         }
       }
     };
 
-    // Sync any pending SMS detected in background
-    runSync();
+    // Sync any pending SMS once the user unlocks the app
+    if (isUnlocked) {
+      runSync();
+    }
 
     // Listen for app foregrounding to sync again
     const setup = async () => {
       if (!Capacitor.isNativePlatform() || !active) return;
       
       listenerHandle = await CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-        if (isActive) {
+        if (isActive && isUnlocked) {
           runSync();
         }
       });
@@ -131,7 +133,7 @@ function AppContent() {
         pinBackHandle.remove();
       }
     };
-  }, [isUnlocked, getAutoDetectAllowance, recordAutoDetectUsage]);
+  }, [isUnlocked]);
 
   return (
     <>

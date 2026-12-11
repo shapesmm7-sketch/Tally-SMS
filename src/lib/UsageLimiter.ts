@@ -32,24 +32,30 @@ export class UsageLimiter {
     const dateKey = `momo_${type}_date`;
     const usageKey = `momo_${type}_usage`;
     const lastDate = localStorage.getItem(dateKey);
-    
-    if (!lastDate || !isSameDay(new Date(lastDate), new Date())) {
-      // Reset if it's a new day
+    const parsedDate = lastDate ? new Date(lastDate) : null;
+
+    if (!parsedDate || Number.isNaN(parsedDate.getTime()) || !isSameDay(parsedDate, new Date())) {
+      // Reset if it's a new day or invalid date
       localStorage.setItem(usageKey, '0');
       localStorage.setItem(dateKey, new Date().toISOString());
       return 0;
     }
-    return parseInt(localStorage.getItem(usageKey) || '0', 10);
+    const parsedUsage = parseInt(localStorage.getItem(usageKey) || '0', 10);
+    return Number.isNaN(parsedUsage) || parsedUsage < 0 ? 0 : parsedUsage;
   }
 
   static incrementUsage(type: 'autodetect' | 'manualscan', count: number = 1) {
-    const current = this.getDailyUsage(type as any);
+    if (count <= 0) return;
+    const current = this.getDailyUsage(type);
     localStorage.setItem(`momo_${type}_usage`, (current + count).toString());
     localStorage.setItem(`momo_${type}_date`, new Date().toISOString());
   }
 
+  static getRemainingAllowance(type: 'autodetect' | 'manualscan'): number {
+    return Math.max(0, this.DAILY_LIMIT - this.getDailyUsage(type));
+  }
+
   static canUseFreeTier(type: 'autodetect' | 'manualscan'): boolean {
-    const limit = this.DAILY_LIMIT;
-    return this.getDailyUsage(type) < limit;
+    return this.getDailyUsage(type) < this.DAILY_LIMIT;
   }
 }

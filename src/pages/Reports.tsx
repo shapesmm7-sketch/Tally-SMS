@@ -285,7 +285,7 @@ export default function Reports() {
 
   return (
     <div className="flex flex-col min-h-full bg-[var(--background)] transition-colors">
-      <div className="bg-white dark:bg-gray-900 px-6 py-4 border-b border-gray-100 dark:border-gray-800 sticky top-0 z-10 transition-colors">
+      <div className="bg-white dark:bg-gray-900 px-6 py-4 border-b border-gray-100 dark:border-gray-800 [@media(min-height:580px)]:sticky top-0 z-10 transition-colors">
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-xl font-semibold text-gray-800 dark:text-white">{t('reports.title')}</h1>
           <button 
@@ -374,7 +374,7 @@ export default function Reports() {
         )}
       </div>
 
-      <div className="p-4 sm:p-6 space-y-3 sm:space-y-4">
+      <div className="p-4 sm:p-6 pb-6 space-y-3 sm:space-y-4">
         {/* Total Volume Card */}
         <div className="bg-gradient-to-br from-blue-600 to-blue-800 rounded-2xl p-4 sm:p-6 shadow-sm text-white mb-1">
           <div className="flex items-center mb-1.5 opacity-90">

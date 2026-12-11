@@ -2,70 +2,83 @@ import { useState, useEffect, useCallback } from 'react';
 import { UsageLimiter } from '../lib/UsageLimiter';
 import { BillingManager } from '../lib/BillingManager';
 
+function readAccessSnapshot() {
+  UsageLimiter.initializeTrial();
+  const isTrial = UsageLimiter.isTrialActive();
+  const daysLeft = UsageLimiter.getDaysUntilTrialEnds();
+  const isPremium = BillingManager.hasActiveSubscription() || BillingManager.hasActiveDailyPass();
+  const autoDetectUsage = UsageLimiter.getDailyUsage('autodetect');
+  const manualScanUsage = UsageLimiter.getDailyUsage('manualscan');
+  return { isTrial, daysLeft, isPremium, autoDetectUsage, manualScanUsage };
+}
+
 export function useAccessControl() {
-  const [isTrial, setIsTrial] = useState(false);
-  const [daysLeft, setDaysLeft] = useState(0);
-  const [isPremium, setIsPremium] = useState(false);
-  const [autoDetectUsage, setAutoDetectUsage] = useState(0);
-  const [manualScanUsage, setManualScanUsage] = useState(0);
+  const [snapshot, setSnapshot] = useState(() => readAccessSnapshot());
 
   const refresh = useCallback(() => {
-    UsageLimiter.initializeTrial();
-    setIsTrial(UsageLimiter.isTrialActive());
-    setDaysLeft(UsageLimiter.getDaysUntilTrialEnds());
-    setIsPremium(BillingManager.hasActiveSubscription() || BillingManager.hasActiveDailyPass());
-    setAutoDetectUsage(UsageLimiter.getDailyUsage('autodetect'));
-    setManualScanUsage(UsageLimiter.getDailyUsage('manualscan'));
+    setSnapshot(readAccessSnapshot());
   }, []);
 
   useEffect(() => {
     refresh();
-    
-    // Set up an interval to refresh access control state periodically (e.g., when daily pass expires)
+
+    // Refresh access control state periodically (e.g., midnight rollover or daily pass expiry)
     const interval = setInterval(refresh, 60000);
     return () => clearInterval(interval);
   }, [refresh]);
 
   const canProcessAutoDetectSms = useCallback(() => {
-    if (isPremium || isTrial) return true;
-    return UsageLimiter.canUseFreeTier('autodetect');
-  }, [isPremium, isTrial]);
+    const live = readAccessSnapshot();
+    if (live.isPremium || live.isTrial) return true;
+    return live.autoDetectUsage < UsageLimiter.DAILY_LIMIT;
+  }, []);
 
   const getAutoDetectAllowance = useCallback(() => {
-    if (isPremium || isTrial) return Infinity;
-    return Math.max(0, UsageLimiter.DAILY_LIMIT - autoDetectUsage);
-  }, [isPremium, isTrial, autoDetectUsage]);
+    const live = readAccessSnapshot();
+    if (live.isPremium || live.isTrial) return Infinity;
+    return Math.max(0, UsageLimiter.DAILY_LIMIT - live.autoDetectUsage);
+  }, []);
 
   const canProcessManualScan = useCallback(() => {
-    if (isPremium || isTrial) return true;
-    return UsageLimiter.canUseFreeTier('manualscan');
-  }, [isPremium, isTrial]);
+    const live = readAccessSnapshot();
+    if (live.isPremium || live.isTrial) return true;
+    return live.manualScanUsage < UsageLimiter.DAILY_LIMIT;
+  }, []);
 
   const getManualScanAllowance = useCallback(() => {
-    if (isPremium || isTrial) return Infinity;
-    return Math.max(0, UsageLimiter.DAILY_LIMIT - manualScanUsage);
-  }, [isPremium, isTrial, manualScanUsage]);
+    const live = readAccessSnapshot();
+    if (live.isPremium || live.isTrial) return Infinity;
+    return Math.max(0, UsageLimiter.DAILY_LIMIT - live.manualScanUsage);
+  }, []);
 
-  const recordAutoDetectUsage = useCallback((count: number = 1) => {
-    if (!isPremium && !isTrial) {
-      UsageLimiter.incrementUsage('autodetect', count);
+  const recordAutoDetectUsage = useCallback(
+    (count: number = 1) => {
+      const live = readAccessSnapshot();
+      if (!live.isPremium && !live.isTrial && count > 0) {
+        UsageLimiter.incrementUsage('autodetect', count);
+      }
       refresh();
-    }
-  }, [isPremium, isTrial, refresh]);
+    },
+    [refresh]
+  );
 
-  const recordManualScanUsage = useCallback((count: number = 1) => {
-    if (!isPremium && !isTrial) {
-      UsageLimiter.incrementUsage('manualscan', count);
+  const recordManualScanUsage = useCallback(
+    (count: number = 1) => {
+      const live = readAccessSnapshot();
+      if (!live.isPremium && !live.isTrial && count > 0) {
+        UsageLimiter.incrementUsage('manualscan', count);
+      }
       refresh();
-    }
-  }, [isPremium, isTrial, refresh]);
+    },
+    [refresh]
+  );
 
   return {
-    isTrial,
-    daysLeft,
-    isPremium,
-    autoDetectUsage,
-    manualScanUsage,
+    isTrial: snapshot.isTrial,
+    daysLeft: snapshot.daysLeft,
+    isPremium: snapshot.isPremium,
+    autoDetectUsage: snapshot.autoDetectUsage,
+    manualScanUsage: snapshot.manualScanUsage,
     dailyLimit: UsageLimiter.DAILY_LIMIT,
     canProcessAutoDetectSms,
     getAutoDetectAllowance,
@@ -73,7 +86,7 @@ export function useAccessControl() {
     getManualScanAllowance,
     recordAutoDetectUsage,
     recordManualScanUsage,
-    needsAdForPdf: !isPremium && !isTrial,
-    refresh
+    needsAdForPdf: !snapshot.isPremium && !snapshot.isTrial,
+    refresh,
   };
 }
