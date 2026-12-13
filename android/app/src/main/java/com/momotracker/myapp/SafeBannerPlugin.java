@@ -98,10 +98,9 @@ public class SafeBannerPlugin extends Plugin {
                     ? webView.getWidth()
                     : context.getResources().getDisplayMetrics().widthPixels;
                 int maxContainerWidthDp = Math.max(200, (int) Math.floor(containerWidthPx / density));
-                int targetWidthDp = requestedMaxWidthDp > 0
+                final int targetWidthDp = Math.max(200, requestedMaxWidthDp > 0
                     ? Math.min(requestedMaxWidthDp, maxContainerWidthDp)
-                    : maxContainerWidthDp;
-                targetWidthDp = Math.max(200, targetWidthDp);
+                    : maxContainerWidthDp);
 
                 AdSize adSize = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, targetWidthDp);
                 if (adSize.getWidth() <= 0 || adSize.getHeight() <= 0) {
