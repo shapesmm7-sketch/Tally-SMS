@@ -29,7 +29,6 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SMSDetectionPlugin.class);
         registerPlugin(MediaStorePlugin.class);
-        registerPlugin(BluetoothSyncPlugin.class);
         registerPlugin(SafeBannerPlugin.class);
         super.onCreate(savedInstanceState);
 

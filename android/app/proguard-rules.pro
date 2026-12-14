@@ -10,13 +10,27 @@
     @com.getcapacitor.PluginMethod public *;
 }
 
-# Keep Cordova plugins
--keep class org.apache.cordova.** { *; }
+# Keep Cordova active plugin bridge and registered plugins
 -keep class * extends org.apache.cordova.CordovaPlugin { *; }
+-keep class org.apache.cordova.CordovaPlugin { *; }
+-keep class org.apache.cordova.CallbackContext { *; }
+-keep class org.apache.cordova.PluginResult { *; }
+-keep class org.apache.cordova.PluginResult$Status { *; }
+-keep interface org.apache.cordova.CordovaInterface { *; }
+-keep interface org.apache.cordova.CordovaWebView { *; }
 
-# Keep In-App Purchase and Ads
--keep class com.google.android.gms.ads.** { *; }
--keep class com.google.android.play.core.** { *; }
+# Keep @JavascriptInterface methods
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# R8 size optimizations (Play Services Ads, Billing, and Play Update embed their own consumer rules)
+-repackageclasses 'o'
+-allowaccessmodification
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+    public static int v(...);
+}
 
 # Preserve line numbers for stack traces
 -keepattributes SourceFile,LineNumberTable

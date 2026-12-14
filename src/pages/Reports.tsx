@@ -7,7 +7,6 @@ import { isToday, isYesterday, isThisWeek, isThisMonth, isThisYear, parseISO, is
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Capacitor } from '@capacitor/core';
-import { Filesystem, Directory } from '@capacitor/filesystem';
 import PDFExport from '../lib/pdfExport';
 
 import { useTranslation } from 'react-i18next';
