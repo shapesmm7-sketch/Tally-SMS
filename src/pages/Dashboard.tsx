@@ -41,21 +41,11 @@ export default function Dashboard() {
     }
 
     // Check if we have permission first
-    const smsPlugin = (window as any).SMS || (window as any).sms || (window as any).cordova?.plugins?.sms;
-    if (Capacitor.isNativePlatform() && smsPlugin) {
-      if (typeof smsPlugin.hasPermission === 'function') {
-        smsPlugin.hasPermission(
-          (has: boolean) => {
-            if (!has) {
-              setShowSmsModal(true);
-            } else {
-              startSmsScan();
-            }
-          },
-          () => setShowSmsModal(true)
-        );
+    if (Capacitor.isNativePlatform()) {
+      const has = await checkSmsPermission();
+      if (!has) {
+        setShowSmsModal(true);
       } else {
-        // If hasPermission is not available, try to proceed
         startSmsScan();
       }
     } else {
@@ -71,12 +61,16 @@ export default function Dashboard() {
     await scanAndImportSMS(
       getManualScanAllowance(),
       (msg) => setScanMessage(msg),
-      (count) => {
+      (count, limitReached) => {
         if (count > 0) {
           setScanMessage(`Scan complete! Found and successfully added ${count} new transactions to your History section.`);
           recordManualScanUsage(count);
         } else {
           setScanMessage(`Scan complete! All messages in your inbox appear to be already saved in your History.`);
+        }
+
+        if (limitReached) {
+          setShowLimitModal(true);
         }
         
         setTimeout(() => {

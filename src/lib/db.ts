@@ -57,16 +57,53 @@ export class MoMoDatabase extends Dexie {
     const duplicateIds: number[] = [];
     const idsWithBadPhones: number[] = [];
     const idsToPurge: number[] = [];
+    const updatesToApply: Array<{ id: number; updates: Partial<Transaction> }> = [];
     
+    const incomeTypes = ['received', 'deposit', 'airtime_sold', 'commission'];
+    const categoryMap: Record<string, string> = {
+      received: 'Received',
+      deposit: 'Deposit',
+      withdrawal: 'Withdrawals',
+      sent: 'Sent/paid',
+      airtime_bought: 'Airtime bought',
+      airtime_sold: 'Airtime sold',
+      commission: 'Commission',
+    };
+
     await this.transactions.orderBy('date').each(tx => {
-      // 1. Check for promotional/subscription/reminder messages we want to delete/purge
+      // 1. Check for promotional/subscription/reminder messages & repair misclassified SMS records
       const rawText = tx.rawMessage;
       if (rawText) {
-        // Run it through the parser to see if it is classified as a valid transaction
         const parsed = parseMoMoSMS(rawText, tx.provider || undefined);
         if (!parsed) {
           idsToPurge.push(tx.id!);
-          return; // Skip other checks for this item
+          return;
+        }
+
+        const expectedType: 'income' | 'expense' = incomeTypes.includes(parsed.transaction_type) ? 'income' : 'expense';
+        const expectedCategory = categoryMap[parsed.transaction_type] || 'Other';
+        const updates: Partial<Transaction> = {};
+
+        if (tx.category !== expectedCategory) updates.category = expectedCategory;
+        if (tx.type !== expectedType) updates.type = expectedType;
+        if (parsed.amount && parsed.amount > 0 && tx.amount !== parsed.amount) {
+          updates.amount = parsed.amount;
+        }
+        if (!tx.senderReceiverName && (parsed.sender_name || parsed.receiver_name)) {
+          updates.senderReceiverName = parsed.sender_name || parsed.receiver_name || undefined;
+        }
+        if (!tx.note && (parsed.sender_name || parsed.receiver_name)) {
+          updates.note = parsed.sender_name ? `From ${parsed.sender_name}` : `To ${parsed.receiver_name}`;
+        }
+        if (!tx.provider && parsed.provider) {
+          updates.provider = parsed.provider;
+        }
+        if (tx.tid && !/\d/.test(tx.tid)) {
+          updates.tid = parsed.transaction_id || undefined;
+        }
+
+        if (Object.keys(updates).length > 0 && tx.id) {
+          updatesToApply.push({ id: tx.id, updates });
         }
       } else {
         const noteToTest = (tx.note || '').toLowerCase();
@@ -74,7 +111,7 @@ export class MoMoDatabase extends Dexie {
           const isPromoOrReminder = /(?:boda rider|never has.*change|pay using momo|you have subscribed to daily|\d+min,\d+mb,\d+sms|valid for \d+ hours|repay and avoid|will be collected from your account|late payment fee|repayment reminder|having money problems|loans from|total up to|resolve your financial issues|onelink.me|big savings|aliexpress|instant off|virtual card|download ayoba|just bought you)/i.test(noteToTest);
           if (isPromoOrReminder) {
             idsToPurge.push(tx.id!);
-            return; // Skip other checks for this item
+            return;
           }
         }
       }
@@ -131,9 +168,21 @@ export class MoMoDatabase extends Dexie {
     if (idsWithBadPhones.length > 0) {
       console.log(`Clearing ${idsWithBadPhones.length} invalid phone numbers.`);
       for (const id of idsWithBadPhones) {
-        // Only clear the phone number if it's not a duplicate we just deleted / purged
         if (!duplicateIds.includes(id) && !idsToPurge.includes(id)) {
            await this.transactions.update(id, { phoneNumber: undefined });
+        }
+      }
+    }
+
+    if (updatesToApply.length > 0) {
+      const deletedSet = new Set([...idsToPurge, ...duplicateIds]);
+      for (const item of updatesToApply) {
+        if (!deletedSet.has(item.id)) {
+          try {
+            await this.transactions.update(item.id, item.updates);
+          } catch (e) {
+            console.warn('Failed to update transaction record during cleanup', e);
+          }
         }
       }
     }

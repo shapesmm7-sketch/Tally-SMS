@@ -101,12 +101,19 @@ export default function Settings() {
     scanAndImportSMS(
       getManualScanAllowance(),
       (msg) => console.log(msg),
-      (count) => {
+      (count, limitReached) => {
         setIsScanning(false);
         setScanResult({ count });
         if (count > 0) {
           recordManualScanUsage(count);
-          alert(`Scan complete! Found and successfully added ${count} new transactions to your History section. You can navigate to History to view them.`);
+          if (limitReached) {
+            alert(`Added ${count} transactions and reached your daily free scan limit. Upgrade to Premium to import unlimited messages.`);
+            setShowLimitModal(true);
+          } else {
+            alert(`Scan complete! Found and successfully added ${count} new transactions to your History section. You can navigate to History to view them.`);
+          }
+        } else if (limitReached) {
+          setShowLimitModal(true);
         } else {
           alert('Scan complete! No new transactions found in your inbox.');
         }
