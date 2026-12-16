@@ -89,10 +89,16 @@ export class MoMoDatabase extends Dexie {
         if (parsed.amount && parsed.amount > 0 && tx.amount !== parsed.amount) {
           updates.amount = parsed.amount;
         }
-        if (!tx.senderReceiverName && (parsed.sender_name || parsed.receiver_name)) {
+        const isPlaceholderName = Boolean(
+          tx.senderReceiverName &&
+            /^(?:your\s+)?(?:mobile\s+money\s+account|mokash\s+account|momo\s+account|bank\s+account|wallet|account)$/i.test(
+              tx.senderReceiverName.trim()
+            )
+        );
+        if ((!tx.senderReceiverName || isPlaceholderName) && (parsed.sender_name || parsed.receiver_name)) {
           updates.senderReceiverName = parsed.sender_name || parsed.receiver_name || undefined;
         }
-        if (!tx.note && (parsed.sender_name || parsed.receiver_name)) {
+        if ((!tx.note || isPlaceholderName) && (parsed.sender_name || parsed.receiver_name)) {
           updates.note = parsed.sender_name ? `From ${parsed.sender_name}` : `To ${parsed.receiver_name}`;
         }
         if (!tx.provider && parsed.provider) {

@@ -69,7 +69,7 @@ function extractPrimaryActionText(lower: string): string {
 
   // Strip inline promo calls-to-action at the end of a sentence
   cleaned = cleaned.replace(
-    /\b(?:dial\s+\*\d[\d*#]*|download\s+(?:the\s+)?(?:my?\w+|momo|airtel|safaricom)\s+app|send\s+using\s+(?:the\s+)?(?:my?\w+|momo|airtel)\s+app|to\s+buy\s+airtime(?:\s+(?:and|or|&)\s+bundles?)?|buy\s+airtime\s+(?:on|via|using|with)\s+\S+).*$/i,
+    /\b(?:dial\s+\*\d[\d*#]*|download\s+(?:the\s+)?(?:my?\w+|momo|airtel|safaricom)\s+app|send\s+using\s+(?:the\s+)?(?:my?\w+|momo|airtel)\s+app|buy\s+airtime\s+(?:on|via|using|with)\s+\S+).*$/i,
     ''
   );
 
@@ -163,6 +163,16 @@ export function parseMoMoSMS(text: string, address?: string): ParsedSMS | null {
 
   if (/\b(commission|kamisheni|comiss[aã]o|comisi[oó]n)\b/i.test(primaryLower)) {
     result.transaction_type = "commission";
+  }
+  else if (
+    /\bdeducted\b/i.test(primaryLower) &&
+    !/\b(?:received|credited|pokea|imepokelewa|re[cç]u|recebido|recibido)\b/i.test(primaryLower)
+  ) {
+    if (/\b(?:to\s+buy\s+airtime|for\s+airtime|buy\s+airtime|bought\s+airtime|airtime\s+(?:purchase|top[\s\-]?up|recharge))\b/i.test(primaryLower)) {
+      result.transaction_type = "airtime_bought";
+    } else {
+      result.transaction_type = "sent";
+    }
   }
   else if (/\b(airtime|data\s+bundle|voice\s+bundle|bundles?|recharge|recharged|muda\s+wa\s+maongezi|recarga|top[\s\-]?up|cr[eé]dit\s+(?:t[eé]l[eé]phonique|mobile|appel|de\s+communication)|airtime\s+credit|forfait)\b/i.test(primaryLower)) {
     if (/\b(sold|sale|vendu|uzwa|vendido)\b/i.test(primaryLower)) {
@@ -322,7 +332,12 @@ export function parseMoMoSMS(text: string, address?: string): ParsedSMS | null {
     name = name.replace(/[.,;:!)\]}]+$/, '');
 
     if (!/[A-Z]/i.test(name) || name.trim().length < 2 || /^\d+$/.test(name.trim())) return null;
-    if (/\b(?:pay|borrow|invest|airtime|balance|fee|charge)\b/i.test(name)) return null;
+    if (
+      /\b(?:pay|borrow|invest|airtime|balance|fee|charge)\b/i.test(name) ||
+      /^(?:your\s+)?(?:mobile\s+money\s+account|mokash\s+account|momo\s+account|bank\s+account|wallet|account)$/i.test(name.trim())
+    ) {
+      return null;
+    }
 
     return name.trim();
   };
@@ -333,6 +348,14 @@ export function parseMoMoSMS(text: string, address?: string): ParsedSMS | null {
 
   if (fromMatchContext) result.sender_name = extractName(fromMatchContext[1]);
   if (toMatchContext) result.receiver_name = extractName(toMatchContext[1]);
+
+  if (!result.receiver_name && result.transaction_type === "sent") {
+    const bodyWithoutGreeting = cleanText.replace(/^(?:y'ello|confirmed|hello|dear\s+customer)[.,:\s]+/i, '');
+    const deductedByMatch = bodyWithoutGreeting.match(/(?:^|[.\n]\s*)([A-Za-z0-9][A-Za-z0-9\s&.,'\-]{1,60}?)\s+has\s+deducted\b/i);
+    if (deductedByMatch) {
+      result.receiver_name = extractName(deductedByMatch[1]);
+    }
+  }
   
   if (reasonMatchContext) {
     const reasonName = extractName(reasonMatchContext[1]);
